@@ -43,7 +43,8 @@ This skill rewrites itself: edits here reach every future session. So:
 | `bin/say "text"` | Speaks through the PC speakers in Claudia's voice, local and offline. Uses Chatterbox (expressive, GPU) when installed, otherwise Kokoro (CPU). Other apps fade down about 17 dB while she talks, then come back. |
 | `bin/say -x 0.9 "text"` | Chatterbox emotion: ~0.3 calm, 0.6 default, ~1.0 dramatic. Use it to match the moment. |
 | `bin/say -o out/x.m4a "text"` | Saves speech to a file instead (for the rare phone voice note, sent with SendUserFile). |
-| `bin/say -l it "..."`, `bin/say -v af_bella "..."` | Other languages or voices go through Kokoro (`bin/say --voices` lists them). `-e kokoro` forces Kokoro. |
+| `bin/say -l it "..."` | Other languages (Kokoro codes: `it`, `fr-fr`, `es`...). Chatterbox speaks 23 of them in her own voice; switching language costs one ~20 s model swap. |
+| `bin/say -v af_bella "..."` | Other voices go through Kokoro (`bin/say --voices` lists them). `-e kokoro` forces Kokoro. |
 | `bin/say --play file.wav` | Plays any audio file the same way (lead-in and ducking). |
 | `bin/browser [url]` | Starts Claude's Chromium with DevTools on port 9222 (no-op if already running). Autoplay is allowed. |
 | `bin/cdp goto <url>` | Opens a page in that browser. |

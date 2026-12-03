@@ -9,9 +9,10 @@
 Two engines:
 - chatterbox (default when installed): expressive, on the GPU, copying Claudia's voice
   from voice/claudia-ref.wav. A small server (voice/chatterbox/server.py) keeps the model
-  loaded; it starts on first use (~20 s) and exits after 30 idle minutes.
+  loaded; it starts on first use (~20 s) and exits after 30 idle minutes. With the
+  multilingual model installed (setup.sh --gpu), -l it, -l fr-fr etc. use it too.
 - kokoro: light, CPU-only, instant to start. Claudia's original voice, and the source of
-  the reference clip. Used for other languages and voices, or when Chatterbox is missing.
+  the reference clip. Used for other voices, languages Chatterbox lacks, or when it's missing.
 """
 import argparse
 import json
@@ -32,6 +33,8 @@ KOKORO_VOICES = ROOT / "models" / "voices-v1.0.bin"
 CB_DIR = ROOT / "voice" / "chatterbox"
 CB_PYTHON = CB_DIR / ".venv" / "bin" / "python"
 CB_SOCKET = ROOT / ".voice.sock"
+# Languages the multilingual Chatterbox model speaks (chatterbox/mtl_tts.py).
+CB_LANGS = set("ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh".split())
 
 # Claudia's Kokoro voice: a blend of its two warmest American female voices.
 DEFAULT_VOICE = "af_heart:0.7,af_bella:0.3"
@@ -90,8 +93,15 @@ def play(samples, rate) -> None:
 
 # --- engines -------------------------------------------------------------------------
 
-def chatterbox_installed() -> bool:
-    return CB_PYTHON.exists() and (CB_DIR / "ckpt" / "t3_cfg.safetensors").exists()
+def cb_lang(kokoro_lang: str) -> str | None:
+    """The Chatterbox language for a Kokoro one (en-us -> en, cmn -> zh), if installed."""
+    if not (CB_PYTHON.exists() and (CB_DIR / "ckpt" / "t3_cfg.safetensors").exists()):
+        return None
+    lang = {"cmn": "zh"}.get(kokoro_lang, kokoro_lang.split("-")[0])
+    if lang == "en":
+        return lang
+    mtl = (CB_DIR / "ckpt" / "mtl" / "t3_mtl23ls_v2.safetensors").exists()
+    return lang if mtl and lang in CB_LANGS else None
 
 
 def _ask_server(request: dict) -> dict:
@@ -117,10 +127,10 @@ def _start_server() -> None:
     raise RuntimeError("voice server did not start; see out/voice-server.log")
 
 
-def chatterbox(text: str, exaggeration: float):
+def chatterbox(text: str, exaggeration: float, lang: str):
     (ROOT / "out").mkdir(exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix=".wav", dir=ROOT / "out") as tmp:
-        req = {"text": text, "out": tmp.name, "exaggeration": exaggeration}
+        req = {"text": text, "out": tmp.name, "exaggeration": exaggeration, "lang": lang}
         try:
             reply = _ask_server(req)
         except OSError:
@@ -154,7 +164,7 @@ def main() -> None:
     p.add_argument("-x", "--exaggeration", type=float, default=0.6, help="chatterbox emotion, ~0.3 calm to ~1.0 dramatic")
     p.add_argument("-v", "--voice", help=f"kokoro voice or blend (default {DEFAULT_VOICE}); implies kokoro")
     p.add_argument("-s", "--speed", type=float, default=1.0, help="kokoro only")
-    p.add_argument("-l", "--lang", default="en-us", help="kokoro only, e.g. en-gb, it, fr-fr; non-English implies kokoro")
+    p.add_argument("-l", "--lang", default="en-us", help="e.g. it, fr-fr, en-gb (Kokoro codes); Chatterbox when it speaks it, else kokoro")
     p.add_argument("-o", "--out", help="write audio here instead of playing it")
     p.add_argument("--play", metavar="FILE", help="play an existing audio file the same way (lead-in, ducking)")
     p.add_argument("--voices", action="store_true", help="list kokoro voices and exit")
@@ -172,14 +182,13 @@ def main() -> None:
     if not text.strip():
         sys.exit("nothing to say")
 
-    engine = args.engine
+    engine, lang = args.engine, cb_lang(args.lang)
     if engine == "auto":
-        wants_kokoro = args.voice or not args.lang.startswith("en")
-        engine = "kokoro" if wants_kokoro or not chatterbox_installed() else "chatterbox"
+        engine = "kokoro" if args.voice or not lang else "chatterbox"
 
     if engine == "chatterbox":
         try:
-            samples, rate = chatterbox(text, args.exaggeration)
+            samples, rate = chatterbox(text, args.exaggeration, lang or "en")
         except Exception as e:  # never go silent: fall back to the light voice
             print(f"chatterbox failed ({e}); using kokoro", file=sys.stderr)
             engine = "kokoro"

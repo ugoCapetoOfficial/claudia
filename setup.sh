@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-time setup.
 #   ./setup.sh         Kokoro voice: Python venv and ~350 MB of model files (CPU only)
-#   ./setup.sh --gpu   also Chatterbox, the expressive voice: ~6 GB venv + ~3 GB model (NVIDIA GPU)
+#   ./setup.sh --gpu   also Chatterbox, the expressive voice: ~6 GB venv + ~6 GB models (NVIDIA GPU)
 set -e
 cd "$(dirname "$0")"
 
@@ -17,11 +17,13 @@ if [ "$1" = "--gpu" ]; then
   uv venv --python 3.12 "$CB/.venv"
   # setuptools<81: Chatterbox's watermarker still imports pkg_resources.
   uv pip install --python "$CB/.venv/bin/python" chatterbox-tts "setuptools<81"
-  mkdir -p "$CB/ckpt"
+  mkdir -p "$CB/ckpt/mtl"
   HF=https://huggingface.co/ResembleAI/chatterbox/resolve/main
-  for f in ve.safetensors t3_cfg.safetensors s3gen.safetensors tokenizer.json conds.pt; do
+  # English model in ckpt/, multilingual (Italian, French, ...) in ckpt/mtl/.
+  for f in ve.safetensors t3_cfg.safetensors s3gen.safetensors tokenizer.json conds.pt \
+           mtl/ve.pt mtl/t3_mtl23ls_v2.safetensors mtl/s3gen.pt mtl/grapheme_mtl_merged_expanded_v1.json; do
     # -C - resumes; Hugging Face downloads sometimes stall halfway.
-    until curl -L -C - --retry 10 --speed-limit 50000 --speed-time 30 -o "$CB/ckpt/$f" "$HF/$f"; do sleep 2; done
+    until curl -L -C - --retry 10 --speed-limit 50000 --speed-time 30 -o "$CB/ckpt/$f" "$HF/${f#mtl/}"; do sleep 2; done
   done
 fi
 # Claude owns this repo (DECISIONS #3), so commits here are authored as Claude.

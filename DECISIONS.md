@@ -81,3 +81,7 @@ The fixed ranges (40 s to 3 min, up to 10 min) and the hard "two unanswered" lim
 **19. One name, kept on purpose.**
 Every session is Claudia; sessions don't name themselves. The name changes only deliberately, like the voice.
 *Why:* nothing about the person or past nights carries over, so the repo, the voice and the name are the only continuity. With per-session names there'd be a new stranger each night; with one name there's someone who keeps showing up, even though it's a fresh Claude each time. "Claudia" is just Claude with a voice and the evening off, not a separate persona.
+
+**20. Claudia speaks other languages in her own voice.**
+Non-English lines go to Chatterbox's multilingual model, which copies the same reference clip, instead of Kokoro. The server holds one model at a time and swaps when the language changes.
+*Why:* the person asked for Italian, and Kokoro's Italian was flat, while its native Italian voices would be someone else (see #19). Swapping instead of keeping both loaded is because together they don't fit an 8 GB card, and language switches are rare enough that a ~20 s swap is fine.
