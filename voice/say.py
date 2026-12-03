@@ -1,0 +1,70 @@
+"""Speak text with a local Kokoro voice.
+
+    bin/say "Hello there"                  # speak through the PC speakers
+    bin/say -o hello.m4a "Hello there"     # save to a file (wav, or anything ffmpeg can write)
+    echo "Hello" | bin/say                 # read text from stdin
+    bin/say --voices                       # list available voices
+"""
+import argparse
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import soundfile as sf
+from kokoro_onnx import Kokoro
+
+ROOT = Path(__file__).resolve().parent.parent
+MODEL = ROOT / "models" / "kokoro-v1.0.onnx"
+VOICES = ROOT / "models" / "voices-v1.0.bin"
+
+# Claudia's voice: a blend of Kokoro's two warmest American female voices.
+DEFAULT_VOICE = "af_heart:0.7,af_bella:0.3"
+
+
+def resolve_voice(kokoro: Kokoro, spec: str):
+    """Accept a voice name ("af_heart") or a weighted blend ("af_heart:0.7,af_bella:0.3")."""
+    if ":" not in spec and "," not in spec:
+        return spec
+    style = None
+    for part in spec.split(","):
+        name, _, weight = part.partition(":")
+        vec = kokoro.get_voice_style(name.strip()) * float(weight or 1)
+        style = vec if style is None else style + vec
+    return style
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Speak text with a local Kokoro voice.")
+    p.add_argument("text", nargs="*", help="text to speak (default: read stdin)")
+    p.add_argument("-v", "--voice", default=DEFAULT_VOICE)
+    p.add_argument("-s", "--speed", type=float, default=1.0)
+    p.add_argument("-l", "--lang", default="en-us", help="e.g. en-us, en-gb, it, fr-fr, es")
+    p.add_argument("-o", "--out", help="write audio here instead of playing it")
+    p.add_argument("--voices", action="store_true", help="list voices and exit")
+    args = p.parse_args()
+
+    kokoro = Kokoro(str(MODEL), str(VOICES))
+    if args.voices:
+        print("\n".join(sorted(kokoro.get_voices())))
+        return
+
+    text = " ".join(args.text) if args.text else sys.stdin.read()
+    if not text.strip():
+        sys.exit("nothing to say")
+
+    samples, rate = kokoro.create(text, voice=resolve_voice(kokoro, args.voice), speed=args.speed, lang=args.lang)
+
+    if args.out and args.out.endswith(".wav"):
+        sf.write(args.out, samples, rate)
+        return
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        sf.write(tmp.name, samples, rate)
+        if args.out:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, args.out], check=True)
+        else:
+            subprocess.run(["pw-play", tmp.name], check=True)
+
+
+if __name__ == "__main__":
+    main()

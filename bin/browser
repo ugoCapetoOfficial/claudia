@@ -1,0 +1,14 @@
+#!/bin/sh
+# Start Claudia's own Chromium (separate profile, DevTools on port 9222), if not already running.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+if curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
+  echo "browser already running on :9222"; exit 0
+fi
+nohup chromium --user-data-dir="$ROOT/.browser-profile" --remote-debugging-port=9222 \
+  --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check \
+  "${1:-about:blank}" >/dev/null 2>&1 &
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1 && { echo "browser ready on :9222"; exit 0; }
+  sleep 0.5
+done
+echo "browser did not start" >&2; exit 1

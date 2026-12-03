@@ -1,0 +1,4 @@
+#!/bin/sh
+# Speak text aloud (or to a file) with Claudia's local voice. See voice/say.py.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec "$ROOT/.venv/bin/python" -I "$ROOT/voice/say.py" "$@"

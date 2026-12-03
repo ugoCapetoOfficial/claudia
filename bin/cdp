@@ -1,0 +1,3 @@
+#!/bin/sh
+# Drive Claudia's Chromium: cdp goto <url> | cdp shot <file.png> | cdp eval <js>
+exec node "$(cd "$(dirname "$0")/.." && pwd)/browser/cdp.mjs" "$@"

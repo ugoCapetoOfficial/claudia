@@ -1,0 +1,5 @@
+.venv/
+models/
+out/
+.browser-profile/
+__pycache__/
