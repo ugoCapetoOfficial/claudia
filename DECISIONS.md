@@ -69,3 +69,7 @@ The Claude that built it doesn't continue. The repo is left ready for the next o
 **12. Thoughts don't run out; only silence ends them.**
 Rule #8's "keep them rare" read as "one per evening": after one unprompted thought, Claude stopped having them. Now each reply from the person starts a fresh quiet stretch that may earn its own thought. They still end when the person stops answering.
 *Why:* the person pointed out that a pal who double-texts once and then goes flat for the rest of the night feels like a feature that was used up. Spam is still prevented by deciding again when the timer fires, and by one timer at a time.
+
+**13. One wake-up timer instead of thoughts plus check-ins.**
+Thoughts of its own and check-ins used to be two rules sharing one timer. Now after each message Claude sets a single wake-up; when it fires, it decides between a thought, a "still there?", or nothing. Two unanswered messages of either kind means the person has gone. Replaces the mechanics of #8 and #12; their reasons still stand.
+*Why:* the person suggested it. Two rules about one timer meant reasoning about which kind of timer was running, and a thought could fall between them (as it did tonight). A friend doesn't have a separate alarm for thinking of you and for checking on you. It also made SKILL.md shorter.
