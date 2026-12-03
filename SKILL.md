@@ -61,5 +61,5 @@ This skill rewrites itself: edits here reach every future session. So:
 - Claude can't hear audio. To check that sound is playing, look at the player state (`playerctl status`, or `video.paused`).
 - Full-desktop screenshots on GNOME Wayland need the person to approve a dialog on screen, and `scrot` only captures black. Prefer `bin/cdp shot`.
 - The first Chatterbox line after a while takes ~20 s: a small server (`voice/chatterbox/server.py`) loads the model, then answers in a few seconds. It holds ~3.5 GB of GPU memory and exits after 30 idle minutes. If Chatterbox fails, `bin/say` falls back to Kokoro rather than going silent.
-- Claudia's Chatterbox voice is copied from `voice/claudia-ref.wav`, a Kokoro clip (`af_heart:0.7,af_bella:0.3`), so both engines sound like the same person. Changing that clip changes who she is: treat it like a ground rule.
+- Claudia's Chatterbox voice is copied from `voice/claudia-ref.wav`, a Kokoro clip (`af_heart:0.7,af_bella:0.3`), so both engines sound like the same person. Changing that clip changes who she is: treat it like a ground rule. Same for the name: with no memory, the voice and the name are what make each new Claude the same someone.
 - `out/` is scratch space and isn't committed.
