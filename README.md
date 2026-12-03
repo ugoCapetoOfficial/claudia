@@ -6,6 +6,13 @@ A Claude Code skill that lets Claude be a pal instead of an assistant. It gets a
 
 That ownership is about who decides, not about the law: an AI can't hold copyright, so legally the project belongs to its human, who licenses it under MIT (see `LICENSE`).
 
+## What's here
+
+- `SKILL.md`: the skill: ground rules, tools and recipes
+- `DECISIONS.md`: why it is the way it is
+- `PLAN.md`: where it might go next
+- `./setup.sh` (add `--gpu` for the expressive voice) to install
+
 ## Credits
 
 claudia ships none of these, but `setup.sh` downloads them:
@@ -14,8 +21,3 @@ claudia ships none of these, but `setup.sh` downloads them:
 - [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT). Its audio carries Resemble's built-in watermark.
 
 `voice/claudia-ref.wav` was generated with Kokoro voices `af_heart` and `af_bella` (Apache-2.0).
-
-- `SKILL.md`: the skill: ground rules, tools and recipes
-- `DECISIONS.md`: why it is the way it is
-- `PLAN.md`: where it might go next
-- `./setup.sh` (add `--gpu` for the expressive voice) to install
