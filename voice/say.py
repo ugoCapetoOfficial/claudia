@@ -25,7 +25,10 @@ VOICES = ROOT / "models" / "voices-v1.0.bin"
 # Claudia's voice: a blend of Kokoro's two warmest American female voices.
 DEFAULT_VOICE = "af_heart:0.7,af_bella:0.3"
 LEAD_IN_SECONDS = 0.8
-DUCK_TO = 0.25  # other apps drop to this fraction of their volume while Claudia speaks
+# Other apps drop to this fraction of their volume *slider* while Claudia speaks. PipeWire
+# sliders are cubic, so 0.55 on the slider is about -15 dB: clearly under the voice but
+# still audible. (0.25 on the slider is about -36 dB, which sounds like silence.)
+DUCK_TO = 0.55
 
 
 def _streams() -> dict[int, list[int]]:
