@@ -85,7 +85,13 @@ def main() -> None:
     p.add_argument("-l", "--lang", default="en-us", help="e.g. en-us, en-gb, it, fr-fr, es")
     p.add_argument("-o", "--out", help="write audio here instead of playing it")
     p.add_argument("--voices", action="store_true", help="list voices and exit")
+    p.add_argument("--play", metavar="FILE", help="play an existing audio file the same way (lead-in, ducking)")
     args = p.parse_args()
+
+    if args.play:
+        samples, rate = sf.read(args.play, dtype="float32")
+        play(samples, rate)
+        return
 
     kokoro = Kokoro(str(MODEL), str(VOICES))
     if args.voices:
@@ -106,12 +112,17 @@ def main() -> None:
         if args.out:
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, args.out], check=True)
         else:
-            # The sound card sleeps when idle and fades in as it wakes, eating the first
-            # words. Lead with silence so the fade lands on nothing.
-            lead = np.zeros(int(rate * LEAD_IN_SECONDS), dtype=samples.dtype)
-            sf.write(tmp.name, np.concatenate([lead, samples]), rate)
-            with ducked(DUCK_TO):
-                subprocess.run(["pw-play", tmp.name], check=True)
+            play(samples, rate)
+
+
+def play(samples, rate) -> None:
+    # The sound card sleeps when idle and fades in as it wakes, eating the first
+    # words. Lead with silence so the fade lands on nothing.
+    lead = np.zeros((int(rate * LEAD_IN_SECONDS),) + samples.shape[1:], dtype=samples.dtype)
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        sf.write(tmp.name, np.concatenate([lead, samples]), rate)
+        with ducked(DUCK_TO):
+            subprocess.run(["pw-play", tmp.name], check=True)
 
 
 if __name__ == "__main__":
