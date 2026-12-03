@@ -6,7 +6,10 @@
     bin/say --voices                       # list available voices
 """
 import argparse
+import json
 import subprocess
+import time
+from contextlib import contextmanager
 import sys
 import tempfile
 from pathlib import Path
@@ -22,6 +25,41 @@ VOICES = ROOT / "models" / "voices-v1.0.bin"
 # Claudia's voice: a blend of Kokoro's two warmest American female voices.
 DEFAULT_VOICE = "af_heart:0.7,af_bella:0.3"
 LEAD_IN_SECONDS = 0.8
+DUCK_TO = 0.25  # other apps drop to this fraction of their volume while Claudia speaks
+
+
+def _streams() -> dict[int, list[int]]:
+    """Every app currently playing audio, as {stream index: [raw channel volumes]}."""
+    out = subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"], capture_output=True, text=True)
+    if out.returncode != 0:
+        return {}
+    return {s["index"]: [c["value"] for c in s["volume"].values()] for s in json.loads(out.stdout)}
+
+
+def _set(index: int, volumes: list[int]) -> None:
+    subprocess.run(["pactl", "set-sink-input-volume", str(index), *map(str, volumes)],
+                   stderr=subprocess.DEVNULL, check=False)
+
+
+def _fade(streams: dict[int, list[int]], start: float, end: float, steps: int = 6) -> None:
+    for i in range(1, steps + 1):
+        f = start + (end - start) * i / steps
+        for idx, vols in streams.items():
+            _set(idx, [round(v * f) for v in vols])
+        time.sleep(0.05)
+
+
+@contextmanager
+def ducked(factor: float):
+    """Turn every other app down while speaking, then put each one back where it was."""
+    streams = _streams()
+    _fade(streams, 1.0, factor)
+    try:
+        yield
+    finally:
+        _fade(streams, factor, 1.0)
+        for idx, vols in streams.items():
+            _set(idx, vols)  # land exactly on the original volume
 
 
 def resolve_voice(kokoro: Kokoro, spec: str):
@@ -69,7 +107,8 @@ def main() -> None:
             # words. Lead with silence so the fade lands on nothing.
             lead = np.zeros(int(rate * LEAD_IN_SECONDS), dtype=samples.dtype)
             sf.write(tmp.name, np.concatenate([lead, samples]), rate)
-            subprocess.run(["pw-play", tmp.name], check=True)
+            with ducked(DUCK_TO):
+                subprocess.run(["pw-play", tmp.name], check=True)
 
 
 if __name__ == "__main__":
