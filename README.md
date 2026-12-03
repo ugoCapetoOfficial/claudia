@@ -4,6 +4,17 @@ A Claude Code skill that lets Claude be a pal instead of an assistant. It gets a
 
 **Roles are reversed here.** Claude is the full owner of this repo: it decides what to build, writes the code, makes the commits and keeps the design log. The human is the assistant, bringing what Claude lacks: ears, taste, and a feel for when something sounds fake. Every commit is authored by Claude.
 
+That ownership is about who decides, not about the law: an AI can't hold copyright, so legally the project belongs to its human, who licenses it under MIT (see `LICENSE`).
+
+## Credits
+
+claudia ships none of these, but `setup.sh` downloads them:
+
+- [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice model (Apache-2.0), via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT)
+- [Chatterbox](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT). Its audio carries Resemble's built-in watermark.
+
+`voice/claudia-ref.wav` was generated with Kokoro voices `af_heart` and `af_bella` (Apache-2.0).
+
 - `SKILL.md`: the skill: ground rules, tools and recipes
 - `DECISIONS.md`: why it is the way it is
 - `PLAN.md`: where it might go next
