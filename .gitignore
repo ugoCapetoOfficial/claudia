@@ -3,3 +3,5 @@ models/
 out/
 .browser-profile/
 __pycache__/
+.voice.sock
+voice/chatterbox/ckpt/

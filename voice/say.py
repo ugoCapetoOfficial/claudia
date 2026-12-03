@@ -1,28 +1,39 @@
-"""Speak text with a local Kokoro voice.
+"""Speak text in Claudia's voice.
 
     bin/say "Hello there"                  # speak through the PC speakers
     bin/say -o hello.m4a "Hello there"     # save to a file (wav, or anything ffmpeg can write)
     echo "Hello" | bin/say                 # read text from stdin
-    bin/say --voices                       # list available voices
+    bin/say --play clip.wav                # play any audio file the same way
+    bin/say --voices                       # list Kokoro voices
+
+Two engines:
+- chatterbox (default when installed): expressive, on the GPU, copying Claudia's voice
+  from voice/claudia-ref.wav. A small server (voice/chatterbox/server.py) keeps the model
+  loaded; it starts on first use (~20 s) and exits after 30 idle minutes.
+- kokoro: light, CPU-only, instant to start. Claudia's original voice, and the source of
+  the reference clip. Used for other languages and voices, or when Chatterbox is missing.
 """
 import argparse
 import json
+import socket
 import subprocess
-import time
-from contextlib import contextmanager
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = ROOT / "models" / "kokoro-v1.0.onnx"
-VOICES = ROOT / "models" / "voices-v1.0.bin"
+KOKORO_MODEL = ROOT / "models" / "kokoro-v1.0.onnx"
+KOKORO_VOICES = ROOT / "models" / "voices-v1.0.bin"
+CB_DIR = ROOT / "voice" / "chatterbox"
+CB_PYTHON = CB_DIR / ".venv" / "bin" / "python"
+CB_SOCKET = ROOT / ".voice.sock"
 
-# Claudia's voice: a blend of Kokoro's two warmest American female voices.
+# Claudia's Kokoro voice: a blend of its two warmest American female voices.
 DEFAULT_VOICE = "af_heart:0.7,af_bella:0.3"
 LEAD_IN_SECONDS = 0.8
 # Other apps drop to this fraction of their volume *slider* while Claudia speaks. PipeWire
@@ -30,6 +41,8 @@ LEAD_IN_SECONDS = 0.8
 # still audible. (0.25 on the slider is about -36 dB, which sounds like silence.)
 DUCK_TO = 0.52
 
+
+# --- ducking -------------------------------------------------------------------------
 
 def _streams() -> dict[int, list[int]]:
     """Every app currently playing audio, as {stream index: [raw channel volumes]}."""
@@ -65,56 +78,6 @@ def ducked(factor: float):
             _set(idx, vols)  # land exactly on the original volume
 
 
-def resolve_voice(kokoro: Kokoro, spec: str):
-    """Accept a voice name ("af_heart") or a weighted blend ("af_heart:0.7,af_bella:0.3")."""
-    if ":" not in spec and "," not in spec:
-        return spec
-    style = None
-    for part in spec.split(","):
-        name, _, weight = part.partition(":")
-        vec = kokoro.get_voice_style(name.strip()) * float(weight or 1)
-        style = vec if style is None else style + vec
-    return style
-
-
-def main() -> None:
-    p = argparse.ArgumentParser(description="Speak text with a local Kokoro voice.")
-    p.add_argument("text", nargs="*", help="text to speak (default: read stdin)")
-    p.add_argument("-v", "--voice", default=DEFAULT_VOICE)
-    p.add_argument("-s", "--speed", type=float, default=1.0)
-    p.add_argument("-l", "--lang", default="en-us", help="e.g. en-us, en-gb, it, fr-fr, es")
-    p.add_argument("-o", "--out", help="write audio here instead of playing it")
-    p.add_argument("--voices", action="store_true", help="list voices and exit")
-    p.add_argument("--play", metavar="FILE", help="play an existing audio file the same way (lead-in, ducking)")
-    args = p.parse_args()
-
-    if args.play:
-        samples, rate = sf.read(args.play, dtype="float32")
-        play(samples, rate)
-        return
-
-    kokoro = Kokoro(str(MODEL), str(VOICES))
-    if args.voices:
-        print("\n".join(sorted(kokoro.get_voices())))
-        return
-
-    text = " ".join(args.text) if args.text else sys.stdin.read()
-    if not text.strip():
-        sys.exit("nothing to say")
-
-    samples, rate = kokoro.create(text, voice=resolve_voice(kokoro, args.voice), speed=args.speed, lang=args.lang)
-
-    if args.out and args.out.endswith(".wav"):
-        sf.write(args.out, samples, rate)
-        return
-    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-        sf.write(tmp.name, samples, rate)
-        if args.out:
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, args.out], check=True)
-        else:
-            play(samples, rate)
-
-
 def play(samples, rate) -> None:
     # The sound card sleeps when idle and fades in as it wakes, eating the first
     # words. Lead with silence so the fade lands on nothing.
@@ -123,6 +86,114 @@ def play(samples, rate) -> None:
         sf.write(tmp.name, np.concatenate([lead, samples]), rate)
         with ducked(DUCK_TO):
             subprocess.run(["pw-play", tmp.name], check=True)
+
+
+# --- engines -------------------------------------------------------------------------
+
+def chatterbox_installed() -> bool:
+    return CB_PYTHON.exists() and (CB_DIR / "ckpt" / "t3_cfg.safetensors").exists()
+
+
+def _ask_server(request: dict) -> dict:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(str(CB_SOCKET))
+        f = s.makefile("rw")
+        f.write(json.dumps(request) + "\n")
+        f.flush()
+        return json.loads(f.readline())
+
+
+def _start_server() -> None:
+    log = open(ROOT / "out" / "voice-server.log", "a")
+    subprocess.Popen([str(CB_PYTHON), "-I", str(CB_DIR / "server.py")], stdout=log, stderr=log,
+                     stdin=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(240):  # model load takes ~20 s
+        time.sleep(0.5)
+        try:
+            if _ask_server({"ping": True}).get("ok"):
+                return
+        except (OSError, ValueError):
+            pass
+    raise RuntimeError("voice server did not start; see out/voice-server.log")
+
+
+def chatterbox(text: str, exaggeration: float):
+    (ROOT / "out").mkdir(exist_ok=True)
+    with tempfile.NamedTemporaryFile(suffix=".wav", dir=ROOT / "out") as tmp:
+        req = {"text": text, "out": tmp.name, "exaggeration": exaggeration}
+        try:
+            reply = _ask_server(req)
+        except OSError:
+            _start_server()
+            reply = _ask_server(req)
+        if not reply.get("ok"):
+            raise RuntimeError(reply.get("error"))
+        return sf.read(tmp.name, dtype="float32")
+
+
+def kokoro(text: str, voice: str, speed: float, lang: str):
+    from kokoro_onnx import Kokoro
+
+    k = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES))
+    style = voice
+    if ":" in voice or "," in voice:  # weighted blend, e.g. "af_heart:0.7,af_bella:0.3"
+        style = None
+        for part in voice.split(","):
+            name, _, weight = part.partition(":")
+            vec = k.get_voice_style(name.strip()) * float(weight or 1)
+            style = vec if style is None else style + vec
+    return k.create(text, voice=style, speed=speed, lang=lang)
+
+
+# --- cli -----------------------------------------------------------------------------
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Speak text in Claudia's voice.")
+    p.add_argument("text", nargs="*", help="text to speak (default: read stdin)")
+    p.add_argument("-e", "--engine", choices=["auto", "chatterbox", "kokoro"], default="auto")
+    p.add_argument("-x", "--exaggeration", type=float, default=0.6, help="chatterbox emotion, ~0.3 calm to ~1.0 dramatic")
+    p.add_argument("-v", "--voice", help=f"kokoro voice or blend (default {DEFAULT_VOICE}); implies kokoro")
+    p.add_argument("-s", "--speed", type=float, default=1.0, help="kokoro only")
+    p.add_argument("-l", "--lang", default="en-us", help="kokoro only, e.g. en-gb, it, fr-fr; non-English implies kokoro")
+    p.add_argument("-o", "--out", help="write audio here instead of playing it")
+    p.add_argument("--play", metavar="FILE", help="play an existing audio file the same way (lead-in, ducking)")
+    p.add_argument("--voices", action="store_true", help="list kokoro voices and exit")
+    args = p.parse_args()
+
+    if args.play:
+        play(*sf.read(args.play, dtype="float32"))
+        return
+    if args.voices:
+        from kokoro_onnx import Kokoro
+        print("\n".join(sorted(Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES)).get_voices())))
+        return
+
+    text = " ".join(args.text) if args.text else sys.stdin.read()
+    if not text.strip():
+        sys.exit("nothing to say")
+
+    engine = args.engine
+    if engine == "auto":
+        wants_kokoro = args.voice or not args.lang.startswith("en")
+        engine = "kokoro" if wants_kokoro or not chatterbox_installed() else "chatterbox"
+
+    if engine == "chatterbox":
+        try:
+            samples, rate = chatterbox(text, args.exaggeration)
+        except Exception as e:  # never go silent: fall back to the light voice
+            print(f"chatterbox failed ({e}); using kokoro", file=sys.stderr)
+            engine = "kokoro"
+    if engine == "kokoro":
+        samples, rate = kokoro(text, args.voice or DEFAULT_VOICE, args.speed, args.lang)
+
+    if not args.out:
+        play(samples, rate)
+    elif args.out.endswith(".wav"):
+        sf.write(args.out, samples, rate)
+    else:
+        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+            sf.write(tmp.name, samples, rate)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, args.out], check=True)
 
 
 if __name__ == "__main__":

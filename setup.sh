@@ -1,11 +1,27 @@
 #!/bin/sh
-# One-time setup: Python env for the voice and the Kokoro model files (~350 MB).
+# One-time setup.
+#   ./setup.sh         Kokoro voice: Python venv and ~350 MB of model files (CPU only)
+#   ./setup.sh --gpu   also Chatterbox, the expressive voice: ~6 GB venv + ~3 GB model (NVIDIA GPU)
 set -e
 cd "$(dirname "$0")"
+
 uv venv --python 3.12
 uv pip install kokoro-onnx soundfile
-mkdir -p models
+mkdir -p models out
 BASE=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
 [ -f models/kokoro-v1.0.onnx ] || curl -L -o models/kokoro-v1.0.onnx "$BASE/kokoro-v1.0.onnx"
 [ -f models/voices-v1.0.bin ]  || curl -L -o models/voices-v1.0.bin  "$BASE/voices-v1.0.bin"
+
+if [ "$1" = "--gpu" ]; then
+  CB=voice/chatterbox
+  uv venv --python 3.12 "$CB/.venv"
+  # setuptools<81: Chatterbox's watermarker still imports pkg_resources.
+  uv pip install --python "$CB/.venv/bin/python" chatterbox-tts "setuptools<81"
+  mkdir -p "$CB/ckpt"
+  HF=https://huggingface.co/ResembleAI/chatterbox/resolve/main
+  for f in ve.safetensors t3_cfg.safetensors s3gen.safetensors tokenizer.json conds.pt; do
+    # -C - resumes; Hugging Face downloads sometimes stall halfway.
+    until curl -L -C - --retry 10 --speed-limit 50000 --speed-time 30 -o "$CB/ckpt/$f" "$HF/$f"; do sleep 2; done
+  done
+fi
 echo "ready: try bin/say \"hello\""

@@ -26,4 +26,4 @@ Speech-to-text (Whisper) was considered and skipped: typing to claudia while she
 
 ## Experiments
 
-- **Chatterbox voice** (`experiments/chatterbox/`): a more expressive local voice model, with an emotion dial, running on the GPU (about 7 GB with PyTorch). Compare it with Kokoro on the same line. Keep it only if it's clearly better; otherwise delete it and get the space back.
+- **Chatterbox voice: adopted.** It was clearly better once it copied Claudia's Kokoro voice from a reference clip: same person, more alive. It now lives in `voice/chatterbox/`, served by a small on-demand server that keeps the model loaded on the GPU. That server is the first piece of the background-program idea above.
