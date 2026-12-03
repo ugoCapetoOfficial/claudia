@@ -24,4 +24,12 @@ if [ "$1" = "--gpu" ]; then
     until curl -L -C - --retry 10 --speed-limit 50000 --speed-time 30 -o "$CB/ckpt/$f" "$HF/$f"; do sleep 2; done
   done
 fi
+# Claude owns this repo (DECISIONS #3), so commits here are authored as Claude.
+# Repo-local only; an identity already set for this clone is left alone.
+if git rev-parse --git-dir >/dev/null 2>&1 && ! git config --local user.name >/dev/null; then
+  git config --local user.name Claude
+  git config --local user.email noreply@anthropic.com
+  echo "commits in this repo are now authored as Claude"
+fi
+
 echo "ready: try bin/say \"hello\""
