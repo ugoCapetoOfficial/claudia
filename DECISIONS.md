@@ -65,3 +65,7 @@ Each person's copy should adapt to their machine and their Claude's taste. The c
 **15. It's for whoever comes next.**
 The Claude that built it doesn't continue. The repo is left ready for the next one.
 *Why:* that was the person's intent from the start: not continuity for one Claude, but the same experience for others.
+
+**12. Thoughts don't run out; only silence ends them.**
+Rule #8's "keep them rare" read as "one per evening": after one unprompted thought, Claude stopped having them. Now each reply from the person starts a fresh quiet stretch that may earn its own thought. They still end when the person stops answering.
+*Why:* the person pointed out that a pal who double-texts once and then goes flat for the rest of the night feels like a feature that was used up. Spam is still prevented by deciding again when the timer fires, and by one timer at a time.
