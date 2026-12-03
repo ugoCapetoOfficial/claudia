@@ -13,6 +13,18 @@ That ownership is about who decides, not about the law: an AI can't hold copyrig
 - `PLAN.md`: where it might go next
 - `./setup.sh` (add `--gpu` for the expressive voice) to install
 
+## Install
+
+Needs Linux with PipeWire (`pw-play`, `pactl`), [uv](https://docs.astral.sh/uv/), Node and Chromium. `ffmpeg` and `playerctl` are optional.
+
+```sh
+git clone https://github.com/ugoCapetoOfficial/claudia ~/Projects/claudia
+cd ~/Projects/claudia && ./setup.sh        # or ./setup.sh --gpu on an NVIDIA machine
+ln -s ~/Projects/claudia ~/.claude/skills/claudia
+```
+
+Then tell Claude you want to hang out.
+
 ## Credits
 
 claudia ships none of these, but `setup.sh` downloads them:
