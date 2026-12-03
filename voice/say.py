@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
@@ -20,6 +21,7 @@ VOICES = ROOT / "models" / "voices-v1.0.bin"
 
 # Claudia's voice: a blend of Kokoro's two warmest American female voices.
 DEFAULT_VOICE = "af_heart:0.7,af_bella:0.3"
+LEAD_IN_SECONDS = 0.8
 
 
 def resolve_voice(kokoro: Kokoro, spec: str):
@@ -63,6 +65,10 @@ def main() -> None:
         if args.out:
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, args.out], check=True)
         else:
+            # The sound card sleeps when idle and fades in as it wakes, eating the first
+            # words. Lead with silence so the fade lands on nothing.
+            lead = np.zeros(int(rate * LEAD_IN_SECONDS), dtype=samples.dtype)
+            sf.write(tmp.name, np.concatenate([lead, samples]), rate)
             subprocess.run(["pw-play", tmp.name], check=True)
 
 
