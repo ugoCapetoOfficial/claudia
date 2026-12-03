@@ -36,7 +36,7 @@ This skill rewrites itself: edits here reach every future session. So:
 
 | Tool | What it does |
 |---|---|
-| `bin/say "text"` | Speaks through the PC speakers with Claudia's voice (Kokoro, local and offline). Other apps fade down about 15 dB while she talks, then come back. |
+| `bin/say "text"` | Speaks through the PC speakers with Claudia's voice (Kokoro, local and offline). Other apps fade down about 20 dB while she talks, then come back. |
 | `bin/say -o out/x.m4a "text"` | Saves speech to a file instead (for the rare phone voice note, sent with SendUserFile). |
 | `bin/say -v af_bella -l it "..."` | Other voice or language. `bin/say --voices` lists voices. Blends work too: `af_heart:0.7,af_bella:0.3` (the default). |
 | `bin/browser [url]` | Starts Claude's Chromium with DevTools on port 9222 (no-op if already running). Autoplay is allowed. |
